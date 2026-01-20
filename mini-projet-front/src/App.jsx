@@ -9,9 +9,18 @@ import EventsPage from "./pages/EventsPage";
 import EventDetailPage from "./pages/EventDetailPage";
 import PartnersPage from "./pages/PartnersPage";
 import ForumPage from "./pages/ForumPage";
-import AdminPanel from "./pages/AdminPanel";
+import ForgotPasswordPage from "./pages/forgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import AdminPanel from "./admin/AdminPanel";
+import ProfilePage from "./pages/ProfilePage";
 import { useAuth } from "./context/AuthContext";
+import ScrollToTop from "./components/ScrollToTop";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import TermsOfUse from "./pages/TermsOfUse";
+import Accessibility from "./pages/Accessibility";
+import FAQ from "./pages/FAQ";
 import "./App.css";
+
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -33,40 +42,47 @@ const AdminRoute = ({ children }) => {
 };
 
 const App = () => (
-  <Routes>
-    <Route element={<Layout />}>
-      <Route index element={<LandingPage />} />
-      {/* These auth routes are intentionally public, but components themselves redirect
-          authenticated users back to the dashboard to prevent accessing them when logged in. */}
-      <Route path="login" element={<LoginPage />} />
-      <Route path="register" element={<RegisterPage />} />
-
-      <Route
-        path="dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route path="events" element={<EventsPage />} />
-      <Route path="events/:id" element={<EventDetailPage />} />
-      <Route path="partners" element={<PartnersPage />} />
-      <Route path="forum" element={<ForumPage />} />
-      <Route
-        path="admin"
-        element={
-          <ProtectedRoute>
-            <AdminRoute>
-              <AdminPanel />
-            </AdminRoute>
-          </ProtectedRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Route>
-  </Routes>
+  <>
+    <ScrollToTop />
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<LandingPage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+        <Route
+          path="dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/profile/:username" element={<ProfilePage />} />
+        <Route path="events" element={<EventsPage />} />
+        <Route path="events/:id" element={<EventDetailPage />} />
+        <Route path="partners" element={<PartnersPage />} />
+        <Route path="forum" element={<ForumPage />} />
+        <Route path="/privacypolicy" element={<PrivacyPolicy />} />
+        <Route path="/termsofuse" element={<TermsOfUse />} />
+        <Route path="/accessibility" element={<Accessibility />} />
+        <Route path="/faq" element={<FAQ />} />
+        <Route
+          path="admin"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <AdminPanel />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  </>
 );
 
 export default App;

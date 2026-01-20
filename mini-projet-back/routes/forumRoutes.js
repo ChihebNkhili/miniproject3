@@ -1,38 +1,24 @@
+// routes/forum.js
 const express = require("express");
-const { body } = require("express-validator");
-const { authenticate, authorizeRoles } = require("../middleware/auth");
-const validateRequest = require("../middleware/validateRequest");
-const { listTopics, getTopic, createTopic, replyToTopic, moderatePost } = require("../controllers/forumController");
-
 const router = express.Router();
+const forumController = require("../controllers/forumController");
+const { authenticate } = require("../middleware/auth");
 
-router.get("/topics", listTopics);
-router.get("/topics/:id", getTopic);
+// Public routes
+router.get("/", forumController.listTopics);
+router.get("/popular", forumController.getPopularTopics);
+router.get("/categories", forumController.getCategories);
+router.get("/tags", forumController.getTags);
+router.get("/:id", forumController.getTopic);
 
-router.post(
-  "/topics",
-  authenticate,
-  authorizeRoles("member", "moderator", "admin"),
-  [body("title").notEmpty(), body("body").notEmpty()],
-  validateRequest,
-  createTopic
-);
+// Protected routes
+router.post("/", authenticate, forumController.createTopic);
+router.post("/:id/reply", authenticate, forumController.replyToTopic);
+router.post("/:id/like", authenticate, forumController.likeTopic);
+router.patch("/:id", authenticate, forumController.updateTopic);
+router.patch("/:id/solution/:replyId", authenticate, forumController.markAsSolution);
 
-router.post(
-  "/topics/:id/replies",
-  authenticate,
-  authorizeRoles("member", "moderator", "admin"),
-  [body("body").notEmpty()],
-  validateRequest,
-  replyToTopic
-);
-
-router.patch(
-  "/posts/:id/status",
-  authenticate,
-  authorizeRoles("admin", "moderator"),
-  moderatePost
-);
+// Moderator/Admin routes
+router.patch("/:id/moderate", authenticate, forumController.moderatePost);
 
 module.exports = router;
-

@@ -1,22 +1,34 @@
 const express = require("express");
-const { body } = require("express-validator");
-const { authenticate, authorizeRoles } = require("../middleware/auth");
-const validateRequest = require("../middleware/validateRequest");
-const { getProfile, updateProfile, changePassword, listUsers, updateRole } = require("../controllers/usercontroller");
-
 const router = express.Router();
+const userController = require("../controllers/usercontroller");
+const { authenticate, authorizeRoles } = require("../middleware/auth");
 
-router.get("/me", authenticate, getProfile);
-router.put("/me", authenticate, updateProfile);
-router.post(
-  "/me/password",
-  authenticate,
-  [body("currentPassword").notEmpty(), body("newPassword").notEmpty()],
-  validateRequest,
-  changePassword
-);
+router.use(authenticate);
 
-router.get("/", authenticate, authorizeRoles("admin"), listUsers);
-router.patch("/:id/role", authenticate, authorizeRoles("admin"), updateRole);
+router.get("/me", userController.getProfile);
+router.put("/me", userController.updateProfile);
+router.put("/me/password", userController.changePassword);
+router.get("/me/activity", userController.getMyActivity);
+router.get("/me/topics", userController.getMyTopics);
+
+router.get("/stats", authenticate, authorizeRoles("admin", "moderator", "treasurer", "human resources", "general secretary"), userController.getSystemStats);
+
+
+router.get("/profile/:username", userController.getProfileByUsername);
+router.get("/:id/topics", userController.getUserTopics);
+router.get("/:username", userController.getProfileByUsername);
+
+router.get("/", authorizeRoles("admin", "human resources", "treasurer", "moderator"), userController.listUsers);
+
+router.put("/:id/role", authorizeRoles("admin"), userController.assignRole);
+
+router.post("/:id/approve", authorizeRoles("admin", "human resources"), userController.approveUser);
+
+router.post("/:id/grant-paid", authorizeRoles("treasurer"), userController.grantPaid);
+router.post("/:id/remove-paid", authorizeRoles("treasurer"), userController.removePaid);
+
+
+router.delete("/:id", authorizeRoles("admin"), userController.deleteUser);
+
 
 module.exports = router;

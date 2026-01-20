@@ -1,45 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../services/api";
-import { useSocket } from "../context/SocketContext";
+import { useAuth } from "../context/AuthContext";
 
-const useNotifications = () => {
-  const socket = useSocket();
+export default function useNotifications() {
+  const { auth } = useAuth();
   const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
+    if (!auth?.token) return; // 🔴 THIS IS THE FIX
+
     const fetchNotifications = async () => {
       try {
+        setLoading(true);
         const { data } = await api.get("/notifications");
-        if (mounted) setNotifications(data);
-      } catch (error) {
-        console.error(error);
+        setNotifications(data);
+      } catch (err) {
+        if (err.response?.status !== 401) {
+          console.error(err);
+        }
+      } finally {
+        setLoading(false);
       }
     };
+
     fetchNotifications();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  }, [auth?.token]);
 
-  useEffect(() => {
-    if (!socket) return;
-    const handler = (notification) => {
-      setNotifications((prev) => [notification, ...prev]);
-    };
-    socket.on("notifications:new", handler);
-    return () => socket.off("notifications:new", handler);
-  }, [socket]);
-
-  const markAsRead = async (id) => {
-    await api.patch(`/notifications/${id}/read`);
-    setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
-  };
-
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.isRead).length, [notifications]);
-
-  return { notifications, unreadCount, markAsRead, setNotifications };
-};
-
-export default useNotifications;
-
+  return { notifications, loading };
+}

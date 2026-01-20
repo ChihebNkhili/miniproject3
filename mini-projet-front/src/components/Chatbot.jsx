@@ -1,38 +1,46 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
+import {
+  Box,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+  IconButton,
+  Avatar,
+  alpha,
+  useTheme,
+  Alert,
+  Fade,
+  Chip,
+} from "@mui/material";
+import { Send, Person, AutoAwesome, Bolt, ContentCopy } from "@mui/icons-material";
 import api from "../services/api";
 
-// Simple dashboard chatbot with a "cursor typing" effect.
-// The backend hook is POST /api/chat, which currently returns a dummy response.
-// You can later connect this to a real chatbot or LLM service.
-
-const TYPING_SPEED = 30; // ms per character
+const TYPING_SPEED = 15;
+const QUICK_QUESTIONS = ["Upcoming events?", "Find clubs", "Campus news", "Study groups"];
 
 const Chatbot = () => {
-  const [input, setInput] = useState("");
+  const theme = useTheme();
   const [messages, setMessages] = useState([
-    { from: "bot", text: "Hi! I'm your UniClub assistant. Ask me anything about events, badges, or the forum." },
+    { id: 1, from: "bot", text: "Hello! 👋 I'm your UniClub AI assistant. I can help you with events, clubs, campus updates, and more!", timestamp: new Date(), read: true },
   ]);
-  const [error, setError] = useState(null);
+  const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [error, setError] = useState(null);
+  const [inputExpanded, setInputExpanded] = useState(false);
   const containerRef = useRef(null);
 
-  const scrollToBottom = () => {
+  useEffect(() => {
     if (containerRef.current) {
       containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
-  };
-
-  useEffect(() => {
-    scrollToBottom();
   }, [messages, isTyping]);
 
-  const typeOutMessage = (baseText) =>
+  const typeMessage = (text) =>
     new Promise((resolve) => {
       setIsTyping(true);
       let current = "";
-      const chars = baseText.split("");
-
+      const chars = text.split("");
       const interval = setInterval(() => {
         if (!chars.length) {
           clearInterval(interval);
@@ -41,118 +49,153 @@ const Chatbot = () => {
           return;
         }
         current += chars.shift();
-        setMessages((prev) => [...prev.slice(0, -1), { from: "bot", text: current }]);
+        setMessages((prev) => [...prev.slice(0, -1), { ...prev[prev.length - 1], text: current, timestamp: new Date() }]);
       }, TYPING_SPEED);
     });
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     if (!input.trim() || isTyping) return;
 
     const userMessage = input.trim();
     setInput("");
     setError(null);
 
-    // Push user message
-    setMessages((prev) => [...prev, { from: "user", text: userMessage }]);
-
-    // Add placeholder bot message that will be updated by the typing effect
-    setMessages((prev) => [...prev, { from: "bot", text: "" }]);
+    const newMessage = { id: messages.length + 1, from: "user", text: userMessage, timestamp: new Date(), read: true };
+    setMessages((prev) => [...prev, newMessage, { id: messages.length + 2, from: "bot", text: "", timestamp: new Date(), read: false }]);
 
     try {
-      // Backend hook: POST /api/chat
       const { data } = await api.post("/chat", { message: userMessage });
-      const botText = data?.reply || "I'm not sure how to answer that yet, but more intelligence is coming soon!";
-      await typeOutMessage(botText);
+      setMessages((prev) =>
+        prev.slice(0, -1).concat({ id: prev.length, from: "bot", text: "", timestamp: new Date(), read: false })
+      );
+      await typeMessage(data?.reply || "Thanks for your question! I'm looking that up for you...");
     } catch (err) {
-      setError(err.response?.data?.message || "Chatbot is temporarily unavailable");
-      // Fallback message without typing effect
+      setError("Unable to connect. Please try again in a moment.");
       setMessages((prev) => [
         ...prev.slice(0, -1),
-        { from: "bot", text: "Sorry, I couldn't reach the chatbot service. Please try again later." },
+        { id: prev.length, from: "bot", text: "I'm having trouble connecting right now. Please try again shortly!", timestamp: new Date(), read: true },
       ]);
       setIsTyping(false);
     }
   };
 
+  const handleQuickQuestion = (question) => {
+    setInput(question);
+    setTimeout(() => handleSubmit({ preventDefault: () => {} }), 100);
+  };
+
+  const copyMessage = (text) => navigator.clipboard.writeText(text);
+
   return (
-    <Paper sx={{ p: 2, height: 360, display: "flex", flexDirection: "column" }}>
-      <Typography variant="h6" sx={{ mb: 1 }}>
-        Club Chatbot
-      </Typography>
-      {error && (
-        <Alert severity="error" sx={{ mb: 1 }}>
-          {error}
-        </Alert>
-      )}
-      <Box
-        ref={containerRef}
-        sx={{
-          flexGrow: 1,
-          overflowY: "auto",
-          mb: 1,
-          p: 1,
-          borderRadius: 1,
-          border: "1px solid #e2e8f0",
-          backgroundColor: "#f8fafc",
-        }}
-      >
-        <Stack spacing={1}>
-          {messages.map((msg, index) => (
-            <Box
-              key={index}
-              sx={{
-                alignSelf: msg.from === "user" ? "flex-end" : "flex-start",
-                maxWidth: "80%",
-                px: 1.5,
-                py: 1,
-                borderRadius: 2,
-                backgroundColor: msg.from === "user" ? "#6366f1" : "white",
-                color: msg.from === "user" ? "white" : "text.primary",
-                boxShadow: msg.from === "bot" ? 1 : 0,
-                fontSize: 14,
-              }}
-            >
-              {msg.text}
+    
+<Paper
+  sx={{
+    width: "100%",
+    height: "calc(90vh - 80px)", // adjust dynamically to fit the popup
+    display: "flex",
+    flexDirection: "column",
+    borderRadius: 0,
+    overflow: "hidden",
+    background: `linear-gradient(135deg, ${alpha(theme.palette.background.default, 0.97)}, ${alpha(theme.palette.background.paper, 0.98)})`,
+    backdropFilter: "blur(10px)",
+  }}
+>
+      <Box ref={containerRef} sx={{ flexGrow: 1, p: 3, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2.5, background: "transparent" }}>
+        {messages.map((msg) => (
+          <Box key={msg.id} sx={{ alignSelf: msg.from === "user" ? "flex-end" : "flex-start", maxWidth: "85%", animation: "slideIn 0.3s ease", "@keyframes slideIn": { from: { opacity: 0, transform: `translateY(${msg.from === "user" ? "20px" : "-20px"})` }, to: { opacity: 1, transform: "translateY(0)" } } }}>
+            <Stack direction="row" spacing={1.5} alignItems="flex-start">
+              {msg.from === "bot" && <Avatar sx={{ width: 36, height: 36, bgcolor: alpha(theme.palette.primary.main, 0.15), color: theme.palette.primary.main, mt: 0.5 }}><AutoAwesome fontSize="small" /></Avatar>}
+              <Box>
+                <Box sx={{ px: 2.5, py: 1.8, borderRadius: 8, background: msg.from === "user" ? theme.palette.primary.main : "transparent", color: msg.from === "user" ? "#fff" : "text.primary" }}>
+                  <Typography variant="body1" sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: 1.6, fontWeight: msg.from === "user" ? 500 : 400 }}>{msg.text}</Typography>
+                  {msg.from === "bot" && msg.text && (
+                    <Stack direction="row" spacing={1} sx={{ mt: 1.5, justifyContent: "flex-end" }}>
+                      <IconButton size="small" onClick={() => copyMessage(msg.text)} sx={{ bgcolor: alpha(theme.palette.primary.main, 0.1), color: theme.palette.primary.main, width: 28, height: 28, "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.2) } }}>
+                        <ContentCopy fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                  )}
+                </Box>
+                <Typography variant="caption" sx={{ opacity: 0.6, mt: 0.8, display: "block", textAlign: msg.from === "user" ? "right" : "left", px: 1 }}>
+                  {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </Typography>
+              </Box>
+              {msg.from === "user" && <Avatar sx={{ width: 36, height: 36, bgcolor: alpha(theme.palette.primary.main, 0.1), color: theme.palette.primary.main, mt: 0.5 }}><Person fontSize="small" /></Avatar>}
+            </Stack>
+          </Box>
+        ))}
+
+        {isTyping && (
+          <Stack direction="row" spacing={2} alignItems="center" sx={{ alignSelf: "flex-start", maxWidth: "85%", animation: "pulse 1.5s infinite" }}>
+            <Avatar sx={{ width: 36, height: 36, bgcolor: alpha(theme.palette.primary.main, 0.1), color: theme.palette.primary.main }}>
+              <Bolt fontSize="small" />
+            </Avatar>
+            <Box sx={{ display: "flex", gap: 0.5 }}>
+              {[0, 1, 2].map((i) => (
+                <Box key={i} sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: theme.palette.primary.main, animation: `bounce 1.4s infinite ${i * 0.2}s`, "@keyframes bounce": { "0%, 60%, 100%": { transform: "translateY(0)" }, "30%": { transform: "translateY(-10px)" } } }} />
+              ))}
             </Box>
-          ))}
-          {isTyping && (
-            <Box
-              sx={{
-                alignSelf: "flex-start",
-                px: 1.5,
-                py: 1,
-                borderRadius: 2,
-                backgroundColor: "white",
-                boxShadow: 1,
-                fontSize: 14,
-                fontFamily: "monospace",
-              }}
-            >
-              {/* Simple "cursor" indicator while typing */}
-              Thinking<span className="cursor">|</span>
+            <Typography variant="body2" color="text.secondary">Thinking...</Typography>
+          </Stack>
+        )}
+
+        {messages.length <= 2 && !isTyping && (
+          <Fade in={true}>
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ mb: 1.5, display: "block" }}>Try asking:</Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {QUICK_QUESTIONS.map((q, i) => (
+                  <Chip key={i} label={q} onClick={() => handleQuickQuestion(q)} size="small" sx={{ bgcolor: alpha(theme.palette.primary.main, 0.08), color: theme.palette.primary.main, borderRadius: 4, fontWeight: 500, cursor: "pointer", transition: "all 0.2s ease", "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.15), transform: "translateY(-2px)" } }} />
+                ))}
+              </Stack>
             </Box>
-          )}
-        </Stack>
+          </Fade>
+        )}
       </Box>
-      <Box component="form" onSubmit={handleSubmit}>
-        <Stack direction="row" spacing={1}>
+
+      {error && <Alert severity="error" sx={{ m: 2, borderRadius: 3, bgcolor: alpha(theme.palette.error.main, 0.05) }} onClose={() => setError(null)}>{error}</Alert>}
+
+      <Box component="form" onSubmit={handleSubmit} sx={{ p: 2.5, borderTop: `1px solid ${alpha(theme.palette.divider, 0.15)}`, background: alpha(theme.palette.background.paper, 0.95) }}>
+        <Stack direction="row" spacing={1.5} alignItems="flex-end">
           <TextField
-            size="small"
+            size="medium"
             fullWidth
-            placeholder="Ask about events, badges, or partners..."
+            multiline
+            maxRows={inputExpanded ? 6 : 3}
+            placeholder="Message UniClub AI..."
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSubmit(e); } }}
+            onChange={(e) => { setInput(e.target.value); setInputExpanded(e.target.scrollHeight > 100); }}
+            onFocus={() => setInputExpanded(true)}
+            onBlur={() => { if (!input) setInputExpanded(false); }}
+            sx={{
+              "& .MuiOutlinedInput-root": { borderRadius: 3, background: alpha(theme.palette.background.paper, 0.9), border: `1px solid ${alpha(theme.palette.divider, 0.3)}`, transition: "all 0.3s ease", "&:hover": { background: alpha(theme.palette.background.paper, 0.95), borderColor: alpha(theme.palette.primary.main, 0.3) }, "&.Mui-focused": { background: "white", borderColor: theme.palette.primary.main, boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.15)}` }, "& textarea": { paddingTop: "12px", paddingBottom: "12px" } },
+              "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+            }}
           />
-          <Button type="submit" variant="contained" disabled={!input.trim() || isTyping}>
-            Send
-          </Button>
+          <IconButton
+            type="submit"
+            disabled={!input.trim() || isTyping}
+            sx={{
+              bgcolor: input.trim() && !isTyping ? theme.palette.primary.main : alpha(theme.palette.action.disabled, 0.1),
+              color: input.trim() && !isTyping ? "#fff" : alpha(theme.palette.action.disabled, 0.3),
+              width: 48,
+              height: 48,
+              borderRadius: 3,
+              transition: "all 0.2s ease",
+              "&:hover:not(:disabled)": { bgcolor: theme.palette.primary.dark, transform: "translateY(-2px)", boxShadow: `0 8px 20px ${alpha(theme.palette.primary.main, 0.3)}` },
+            }}
+          >
+            <Send />
+          </IconButton>
         </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block", textAlign: "center", opacity: 0.6 }}>
+          Press Enter to send • Shift+Enter for new line
+        </Typography>
       </Box>
     </Paper>
   );
 };
 
 export default Chatbot;
-
-

@@ -1,24 +1,27 @@
 const express = require("express");
+const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 const { authenticate } = require("../middleware/auth");
 
 const router = express.Router();
 
-// Placeholder chatbot endpoint.
-// Frontend calls: POST /api/chat with { message }
-// Later you can connect this to a real chatbot/LLM service or your own logic.
-
 router.post("/", authenticate, async (req, res) => {
-  const { message } = req.body || {};
+  const { message } = req.body;
 
-  // Very simple dummy behaviour for now
-  const reply =
-    message && typeof message === "string"
-      ? `You said: "${message}". Imagine I'm a super-smart assistant giving you tailored club recommendations here.`
-      : "Hello! Ask me about upcoming events, badges, or forum activity and I'll try to help.";
+  if (!message) return res.json({ reply: "Send a message!" });
 
-  res.json({ reply });
+  try {
+    const response = await fetch("http://localhost:11434/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "mistral", prompt: message, stream: false })
+    });
+
+    const data = await response.json();
+    res.json({ reply: data.response });
+  } catch (err) {
+    console.error("AI error:", err);
+    res.status(500).json({ reply: "Something went wrong with the AI." });
+  }
 });
 
 module.exports = router;
-
-

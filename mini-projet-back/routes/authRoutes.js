@@ -1,31 +1,48 @@
 const express = require("express");
 const { body } = require("express-validator");
-const { register, verifyEmail, login, forgotPassword, resetPassword } = require("../controllers/authController");
+const jwt = require("jsonwebtoken");
 const validateRequest = require("../middleware/validateRequest");
 const { authenticate } = require("../middleware/auth");
+const User = require("../models/user");
+const {
+  register,
+  verifyEmail,
+  login,
+  forgotPassword,
+  resetPassword,
+  googleLogin,
+} = require("../controllers/authController");
 
 const router = express.Router();
 
-// Middleware that prevents already authenticated users from accessing registration endpoints.
-// This is in addition to the frontend guard that hides /register when logged in.
+// Prevent already authenticated users from registering again
 const preventAuthenticated = async (req, res, next) => {
   try {
-    // Try to authenticate; if it succeeds, block registration.
-    await authenticate(req, res, (err) => {
-      if (err) {
-        throw err;
-      }
-    });
-    if (req.user) {
+    const header = req.headers.authorization;
+    const token = header?.startsWith("Bearer ") ? header.split(" ")[1] : req.cookies?.token;
+    
+    if (!token) {
+      // No token, allow the request
+      return next();
+    }
+
+    // Try to verify the token
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select("-password");
+    
+    if (user) {
+      // User is authenticated, prevent registration
       return res.status(400).json({ message: "You are already registered and logged in." });
     }
+    
     next();
-  } catch (_e) {
-    // If token is invalid/missing, allow the request to continue (user is effectively not logged in).
+  } catch {
+    // If token is invalid or missing, allow the request
     next();
   }
 };
 
+// ---------------- REGISTRATION ----------------
 router.post(
   "/register",
   preventAuthenticated,
@@ -39,6 +56,7 @@ router.post(
   register
 );
 
+// ---------------- LOGIN ----------------
 router.post(
   "/login",
   [
@@ -48,9 +66,20 @@ router.post(
   validateRequest,
   login
 );
+
+// ---------------- GOOGLE LOGIN ----------------
+router.post(
+  "/google",
+  [body("idToken").notEmpty().withMessage("Google ID token is required")],
+  validateRequest,
+  googleLogin
+);
+
+// ---------------- PASSWORD RESET ----------------
 router.post("/forgot-password", [body("email").isEmail()], validateRequest, forgotPassword);
 router.post("/reset-password/:token", [body("password").notEmpty()], validateRequest, resetPassword);
+
+// ---------------- EMAIL VERIFICATION ----------------
 router.get("/verify/:token", verifyEmail);
 
 module.exports = router;
-

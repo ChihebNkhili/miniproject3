@@ -1,10 +1,11 @@
-require("dotenv").config;
+require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
+const poleRoutes =require("./routes/poleRoutes")
 const profileRoutes = require("./routes/profileRoutes");
 const eventRoutes = require("./routes/eventRoutes");
 const partnerRoutes = require("./routes/partnerRoutes");
@@ -36,17 +37,23 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-// Profile routes for the currently logged-in user (GET/PUT /api/profile)
+app.use("/api/poles", poleRoutes);
+
 app.use("/api/profile", profileRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/partners", partnerRoutes);
 app.use("/api/forum", forumRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/badges", badgeRoutes);
-// Placeholder chatbot endpoint (POST /api/chat)
+
 app.use("/api/chat", chatRoutes);
-// Group messaging API (GET/POST /api/messages) used by dashboard group chat
+
 app.use("/api/messages", messageRoutes);
+
+
+app.use((req, res, next) => {
+  res.status(404).json({ message: "Route not found" });
+});
 
 app.use(errorHandler);
 

@@ -1,74 +1,136 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import api from "../services/api";
 
-const AuthContext = createContext();
-
-const storageKey = "club-auth";
+const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
+  const [auth, setAuth] = useState({ token: null, user: null });
   const [loading, setLoading] = useState(true);
 
+  const setSession = (token, user) => {
+    if (token) {
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+      api.defaults.headers.common.Authorization = `Bearer ${token}`;
+    } else {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      delete api.defaults.headers.common.Authorization;
+    }
+    setAuth({ token, user });
+  };
+
   useEffect(() => {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      setUser(parsed.user);
-      setToken(parsed.token);
+    const token = localStorage.getItem("token");
+    const userStr = localStorage.getItem("user");
+    if (token && userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        api.defaults.headers.common.Authorization = `Bearer ${token}`;
+        setAuth({ token, user });
+      } catch (err) {
+        console.error("Failed to parse stored user", err);
+        setSession(null, null);
+      }
     }
     setLoading(false);
   }, []);
 
-  const persist = (nextUser, nextToken) => {
-    setUser(nextUser);
-    setToken(nextToken);
-    if (nextUser && nextToken) {
-      localStorage.setItem(storageKey, JSON.stringify({ user: nextUser, token: nextToken }));
-      localStorage.setItem("token", nextToken);
-    } else {
-      localStorage.removeItem(storageKey);
-      localStorage.removeItem("token");
+  const login = async (credentials) => {
+    try {
+      const { data } = await api.post("/auth/login", credentials);
+      if (data?.token && data?.user) {
+        setSession(data.token, data.user);
+      }
+      return { success: true, ...data };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || err.message };
     }
   };
 
-  const login = async (credentials) => {
-    const { data } = await api.post("/auth/login", credentials);
-    persist(data.user, data.token);
-    return { user: data.user, warning: data.warning };
-  };
-
   const register = async (payload) => {
-    const response = await api.post("/auth/register", payload);
-    return response;
+    try {
+      // Minimal client-side validation
+      const requiredFields = ["firstName", "lastName", "email", "password", "gender", "phone"];
+      for (const field of requiredFields) {
+        if (!payload[field] || (typeof payload[field] === "string" && !payload[field].trim())) {
+          return { success: false, message: `Missing required field: ${field}` };
+        }
+      }
+
+      // Gender must be male or female
+      if (!["male", "female"].includes(payload.gender.toLowerCase())) {
+        return { success: false, message: "Gender must be 'male' or 'female'" };
+      }
+
+      const { data } = await api.post("/auth/register", payload);
+      if (data?.token && data?.user) {
+        setSession(data.token, data.user);
+      }
+      return { success: true, ...data };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || err.message };
+    }
   };
 
-  const logout = () => persist(null, null);
-
-  const refreshProfile = async () => {
-    if (!token) return;
-    const { data } = await api.get("/users/me");
-    persist(data, token);
+  const googleLogin = async (idToken) => {
+    try {
+      const { data } = await api.post("/auth/google", { idToken });
+      if (data?.token && data?.user) {
+        setSession(data.token, data.user);
+      }
+      return { success: true, ...data };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || err.message };
+    }
   };
 
-  const value = useMemo(
-    () => ({
-      user,
-      token,
-      loading,
-      login,
-      register,
-      logout,
-      refreshProfile,
-      isAuthenticated: Boolean(user && token),
-      isAdmin: user?.role === "admin",
-      isModerator: user?.role === "moderator",
-    }),
-    [user, token, loading]
+  const forgotPassword = async (email) => {
+    try {
+      const { data } = await api.post("/auth/forgot-password", { email });
+      return { success: true, message: data.message, resetLink: data.resetLink };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || "Failed to request password reset" };
+    }
+  };
+
+  const resetPassword = async (token, password) => {
+    try {
+      const { data } = await api.post(`/auth/reset-password/${token}`, { password });
+      return { success: true, message: data.message };
+    } catch (err) {
+      return { success: false, message: err.response?.data?.message || "Failed to reset password" };
+    }
+  };
+
+  const logout = () => setSession(null, null);
+
+  const isAuthenticated = Boolean(auth?.token && auth?.user);
+  const isAdmin = auth?.user?.role === "admin";
+  const isModerator = auth?.user?.role === "moderator" || isAdmin;
+
+  return (
+    <AuthContext.Provider
+      value={{
+        auth,
+        user: auth?.user || null,
+        token: auth?.token || null,
+        setAuth,
+        login,
+        register,
+        googleLogin,
+        logout,
+        forgotPassword,
+        resetPassword,
+        isAuthenticated,
+        isAdmin,
+        isModerator,
+        loading,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => useContext(AuthContext);
-
