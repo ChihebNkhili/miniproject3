@@ -190,18 +190,34 @@ const getSystemStats = async (_req, res) => {
 /* ===================== POLES ===================== */
 
 const getPoleMembers = async (req, res) => {
-  let pole;
-
-  if (req.user.role === "admin") {
-    pole = await Pole.findById(req.query.poleId).populate("members", "-password");
-  } else {
-    pole = await Pole.findOne({ leader: req.user._id }).populate("members", "-password");
+  try {
+    // Find the pole where current user is the leader
+    const pole = await Pole.findOne({ leader: req.user._id });
+    
+    if (!pole) {
+      return res.status(404).json({ message: "You are not assigned as a pole leader" });
+    }
+    
+    // Get all members of this pole
+    const members = await User.find({ _id: { $in: pole.members } })
+      .select("-password -verificationToken -resetToken")
+      .populate("poles", "name")
+      .lean();
+    
+    // Also include the leader in the members list if not already included
+    const leaderIncluded = members.some(member => member._id.toString() === req.user._id.toString());
+    if (!leaderIncluded) {
+      const leader = await User.findById(req.user._id)
+        .select("-password -verificationToken -resetToken")
+        .lean();
+      members.unshift(leader);
+    }
+    
+    res.json(members);
+  } catch (error) {
+    console.error("Failed to fetch pole members:", error);
+    res.status(500).json({ message: "Failed to fetch pole members" });
   }
-
-  if (!pole)
-    return res.status(404).json({ message: "Pole not found or not authorized" });
-
-  res.json(pole.members);
 };
 
 /* ===================== APPROVAL / PAYMENT ===================== */
@@ -330,6 +346,7 @@ const incrementStat = async (userId, field) => {
     console.error(`Failed to increment stat ${field} for user ${userId}:`, error);
   }
 };
+
 
 
 /* ===================== EXPORT ===================== */

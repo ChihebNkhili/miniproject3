@@ -8,10 +8,12 @@ router.use(authenticate);
 
 // Pole CRUD
 router.post("/", authorizeRoles("admin"), poleController.createPole);
-router.get("/", poleController.listPoles);
+router.get("/", authenticate, poleController.getAllPoles);
+router.get("/my-pole", authenticate, authorizeRoles("moderator"), poleController.getMyPole);
 router.get("/:id", poleController.getPoleById);
 
 // Leader management
+
 router.post("/leader/assign", authorizeRoles("admin"), poleController.assignLeader);
 router.post("/leader/remove", authorizeRoles("admin"), poleController.removeLeader);
 router.get("/leaders/available", authorizeRoles("admin"), poleController.getAvailableLeaders);
@@ -23,6 +25,9 @@ router.post("/member/remove", authorizeRoles("admin", "moderator"), poleControll
 
 //Delete pole
 router.delete("/:id", authorizeRoles("admin"), poleController.deletePole);
+
+// Get user's poles
+router.get("/user/my-poles", authenticate, poleController.getUserPoles);
 
 
 module.exports = router;

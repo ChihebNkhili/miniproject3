@@ -15,6 +15,7 @@ const badgeRoutes = require("./routes/badgeRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const messageRoutes = require("./routes/messageRoutes");
 const errorHandler = require("./middleware/errorHandler");
+const poleJoinRequestRoutes = require("./routes/poleJoinRequestRoutes");
 
 const app = express();
 
@@ -38,6 +39,8 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/poles", poleRoutes);
+
+app.use("/api", poleJoinRequestRoutes);
 
 app.use("/api/profile", profileRoutes);
 app.use("/api/events", eventRoutes);

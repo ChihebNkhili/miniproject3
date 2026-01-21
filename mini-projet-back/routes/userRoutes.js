@@ -10,6 +10,7 @@ router.put("/me", userController.updateProfile);
 router.put("/me/password", userController.changePassword);
 router.get("/me/activity", userController.getMyActivity);
 router.get("/me/topics", userController.getMyTopics);
+router.get("/pole-members", authenticate, authorizeRoles("admin", "human resources", "treasurer", "moderator"), userController.getPoleMembers);
 
 router.get("/stats", authenticate, authorizeRoles("admin", "moderator", "treasurer", "human resources", "general secretary"), userController.getSystemStats);
 
@@ -26,7 +27,6 @@ router.post("/:id/approve", authorizeRoles("admin", "human resources"), userCont
 
 router.post("/:id/grant-paid", authorizeRoles("treasurer"), userController.grantPaid);
 router.post("/:id/remove-paid", authorizeRoles("treasurer"), userController.removePaid);
-
 
 router.delete("/:id", authorizeRoles("admin"), userController.deleteUser);
 
